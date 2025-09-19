@@ -312,8 +312,13 @@
         if (!Number.isNaN(topP)) body.topP = topP;
         if (!Number.isNaN(topK)) body.topK = topK;
         if (!Number.isNaN(seed)) body.seed = seed;
+        const base = (document.getElementById('singleFileBase').value || 'out').toString().replace(/[^a-z0-9_\-]/gi,'_');
+        body.filename = base;
         const blob = await fetchAudioBlob('/api/tts/single', body);
         const url = URL.createObjectURL(blob);
+        document.getElementById('downloadSingle').disabled = false;
+        document.getElementById('downloadSingle').dataset.url = url;
+        document.getElementById('downloadSingle').dataset.name = `${base}.wav`;
         const audio = document.getElementById('player');
         audio.src = url;
         audio.play();
@@ -350,8 +355,13 @@
         if (!Number.isNaN(topP)) body.topP = topP;
         if (!Number.isNaN(topK)) body.topK = topK;
         if (!Number.isNaN(seed)) body.seed = seed;
+        const base = (document.getElementById('multiFileBase').value || 'out').toString().replace(/[^a-z0-9_\-]/gi,'_');
+        body.filename = base;
         const blob = await fetchAudioBlob('/api/tts/multi', body);
         const url = URL.createObjectURL(blob);
+        document.getElementById('downloadMulti').disabled = false;
+        document.getElementById('downloadMulti').dataset.url = url;
+        document.getElementById('downloadMulti').dataset.name = `${base}.wav`;
         const audio = document.getElementById('player');
         audio.src = url;
         audio.play();
@@ -360,6 +370,29 @@
       } finally {
         setLoading(false);
       }
+    }
+
+    function triggerDownload(url, name) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name || 'out.wav';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function downloadSingle() {
+      const btn = document.getElementById('downloadSingle');
+      const url = btn.dataset.url;
+      const name = btn.dataset.name;
+      if (url) triggerDownload(url, name);
+    }
+
+    function downloadMulti() {
+      const btn = document.getElementById('downloadMulti');
+      const url = btn.dataset.url;
+      const name = btn.dataset.name;
+      if (url) triggerDownload(url, name);
     }
 
     function setLoading(loading) {
@@ -449,6 +482,10 @@
           <label for="voice">Voice name</label>
           <select id="voice"></select>
         </div>
+        <div class="inline">
+          <label for="singleFileBase">Filename (optional)</label>
+          <input id="singleFileBase" type="text" placeholder="e.g., intro_line_01" />
+        </div>
       </div>
       <div class="row">
         <div class="inline">
@@ -487,6 +524,7 @@
         </div>
       </div>
       <button id="sendSingle" onclick="onSendSingle()">Send</button>
+      <button id="downloadSingle" onclick="downloadSingle()" disabled>Download WAV</button>
     </fieldset>
   </div>
 
@@ -514,8 +552,13 @@
           <label for="s2voice">Voice 2</label>
           <select id="s2voice"></select>
         </div>
+        <div class="inline">
+          <label for="multiFileBase">Filename (optional)</label>
+          <input id="multiFileBase" type="text" placeholder="e.g., dialog_joe_jane_01" />
+        </div>
       </div>
       <button id="sendMulti" onclick="onSendMulti()">Send</button>
+      <button id="downloadMulti" onclick="downloadMulti()" disabled>Download WAV</button>
     </fieldset>
   </div>
 
