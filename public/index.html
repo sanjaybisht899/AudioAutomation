@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini TTS Demo</title>
+  <style>
+    body { 
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; 
+      margin: 0; 
+      padding: 20px; 
+      background-color: #f5f5f5; 
+      line-height: 1.6;
+    }
+    .container { 
+      max-width: 1200px; 
+      margin: 0 auto; 
+      background: white; 
+      border-radius: 8px; 
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1); 
+      padding: 30px;
+    }
+    h1 { 
+      text-align: center; 
+      color: #333; 
+      margin-bottom: 30px; 
+      border-bottom: 3px solid #007bff; 
+      padding-bottom: 10px;
+    }
+    .section-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 30px;
+      border-bottom: 2px solid #eee;
+      padding-bottom: 15px;
+    }
+    .section-tabs button {
+      padding: 12px 24px;
+      border: none;
+      background: #f8f9fa;
+      color: #666;
+      border-radius: 6px 6px 0 0;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .section-tabs button.active {
+      background: #007bff;
+      color: white;
+    }
+    .section-tabs button:hover {
+      background: #e9ecef;
+    }
+    .section-tabs button.active:hover {
+      background: #0056b3;
+    }
+    .row { 
+      margin-bottom: 20px; 
+    }
+    label { 
+      display: block; 
+      font-weight: 600; 
+      margin-bottom: 8px; 
+      color: #333;
+    }
+    input[type="text"], input[type="number"], textarea, select { 
+      width: 100%; 
+      padding: 12px; 
+      font-size: 14px; 
+      border: 2px solid #ddd; 
+      border-radius: 6px; 
+      box-sizing: border-box;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: #007bff;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    button { 
+      padding: 12px 20px; 
+      font-size: 14px; 
+      cursor: pointer; 
+      border: none;
+      border-radius: 6px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    button:not(:disabled) {
+      background: #007bff;
+      color: white;
+    }
+    button:not(:disabled):hover {
+      background: #0056b3;
+      transform: translateY(-1px);
+    }
+    button:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+    .inline { 
+      display: inline-block; 
+      margin-right: 15px; 
+      margin-bottom: 10px;
+      vertical-align: top;
+    }
+    .inline label {
+      margin-bottom: 5px;
+    }
+    .inline input, .inline select {
+      width: 200px;
+    }
+    fieldset { 
+      border: 2px solid #e9ecef; 
+      padding: 20px; 
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    legend { 
+      padding: 0 12px; 
+      color: #495057; 
+      font-weight: 600;
+      font-size: 16px;
+    }
+    audio { 
+      width: 100%; 
+      margin-top: 15px; 
+      border-radius: 6px;
+    }
+    .hidden { 
+      display: none; 
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    th {
+      background: #f8f9fa;
+      color: #495057;
+      font-weight: 600;
+      padding: 15px 10px;
+      text-align: left;
+      border-bottom: 2px solid #dee2e6;
+    }
+    td {
+      padding: 12px 10px;
+      border-bottom: 1px solid #dee2e6;
+      vertical-align: top;
+    }
+    tr:hover {
+      background: #f8f9fa;
+    }
+    table input, table textarea, table select {
+      width: 100%;
+      padding: 8px;
+      font-size: 13px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    table textarea {
+      min-height: 60px;
+      resize: vertical;
+    }
+    .stats {
+      background: #e7f3ff;
+      padding: 15px;
+      border-radius: 6px;
+      margin: 15px 0;
+      border-left: 4px solid #007bff;
+    }
+    .error {
+      color: #dc3545;
+      font-weight: 500;
+    }
+    .success {
+      color: #28a745;
+      font-weight: 500;
+    }
+    .loading {
+      color: #6c757d;
+      font-style: italic;
+    }
+  </style>
+  <script>
+    const DEFAULT_VOICES = [
+      { name: 'Zephyr', gender: 'female', style: 'Bright' },
+      { name: 'Puck', gender: 'female', style: 'Upbeat' },
+      { name: 'Charon', gender: 'male', style: 'Informative' },
+      { name: 'Kore', gender: 'male', style: 'Firm' },
+      { name: 'Fenrir', gender: 'male', style: 'Excitable' },
+      { name: 'Leda', gender: 'female', style: 'Youthful' },
+      { name: 'Orus', gender: 'male', style: 'Firm' },
+      { name: 'Aoede', gender: 'female', style: 'Breezy' },
+      { name: 'Callirrhoe', gender: 'female', style: 'Easy-going' },
+      { name: 'Autonoe', gender: 'female', style: 'Bright' },
+      { name: 'Enceladus', gender: 'female', style: 'Breathy' },
+      { name: 'Iapetus', gender: 'female', style: 'Clear' },
+      { name: 'Umbriel', gender: 'male', style: 'Easy-going' },
+      { name: 'Algieba', gender: 'female', style: 'Smooth' },
+      { name: 'Despina', gender: 'female', style: 'Smooth' },
+      { name: 'Erinome', gender: 'female', style: 'Clear' },
+      { name: 'Algenib', gender: 'male', style: 'Gravelly' },
+      { name: 'Rasalgethi', gender: 'male', style: 'Informative' },
+      { name: 'Laomedeia', gender: 'female', style: 'Upbeat' },
+      { name: 'Achernar', gender: 'female', style: 'Soft' },
+      { name: 'Alnilam', gender: 'male', style: 'Firm' },
+      { name: 'Schedar', gender: 'male', style: 'Even' },
+      { name: 'Gacrux', gender: 'male', style: 'Mature' },
+      { name: 'Pulcherrima', gender: 'female', style: 'Forward' },
+      { name: 'Achird', gender: 'male', style: 'Friendly' },
+      { name: 'Zubenelgenubi', gender: 'male', style: 'Casual' },
+      { name: 'Vindemiatrix', gender: 'female', style: 'Gentle' },
+      { name: 'Sadachbia', gender: 'male', style: 'Lively' },
+      { name: 'Sadaltager', gender: 'male', style: 'Knowledgeable' },
+      { name: 'Sulafat', gender: 'female', style: 'Warm' },
+    ];
+
+    function getVoices() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('voiceCatalog') || '[]');
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch {}
+      return DEFAULT_VOICES;
+    }
+
+    function saveVoices(voices) {
+      localStorage.setItem('voiceCatalog', JSON.stringify(voices));
+    }
+
+    function populateVoiceSelect(selectEl, defaultName, genderFilter = 'all') {
+      selectEl.innerHTML = '';
+      const voices = getVoices();
+      const groups = [];
+      const addGroup = (label, items) => {
+        if (!items.length) return;
+        const og = document.createElement('optgroup');
+        og.label = label;
+        items.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.name;
+          opt.textContent = `${v.name} — ${v.style}`;
+          if (v.name === defaultName) opt.selected = true;
+          og.appendChild(opt);
+        });
+        groups.push(og);
+      };
+      const males = voices.filter(v => v.gender === 'male');
+      const females = voices.filter(v => v.gender === 'female');
+      const all = voices;
+      if (genderFilter === 'male') addGroup('Male', males);
+      else if (genderFilter === 'female') addGroup('Female', females);
+      else {
+        addGroup('Male', males);
+        addGroup('Female', females);
+      }
+      groups.forEach(g => selectEl.appendChild(g));
+    }
+    async function fetchAudioBlob(url, payload) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const t = await res.text();
+        throw new Error(t);
+      }
+      return await res.blob();
+    }
+
+    // Server already returns WAV; no client-side conversion needed
+
+    function getApiKeysFromStorage() {
+      try {
+        const raw = localStorage.getItem('apiKeys') || '[]';
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.filter(Boolean);
+      } catch {}
+      return [];
+    }
+
+    function saveApiKeysToStorage(keys) {
+      localStorage.setItem('apiKeys', JSON.stringify(keys || []));
+    }
+
+    async function onSendSingle() {
+      let text = document.getElementById('text').value.trim();
+      const voice = document.getElementById('voice').value.trim();
+      const stylePreset = document.getElementById('stylePreset').value.trim();
+      const styleCustom = document.getElementById('styleCustom').value.trim();
+      const temperature = parseFloat(document.getElementById('temperature').value);
+      const topP = parseFloat(document.getElementById('topP').value);
+      const topK = parseInt(document.getElementById('topK').value, 10);
+      const seed = parseInt(document.getElementById('seed').value, 10);
+      if (!text) return alert('Enter text');
+      if (stylePreset || styleCustom) {
+        const instruction = styleCustom || stylePreset;
+        text = `Say in a ${instruction} style: ${text}`;
+      }
+      try {
+        setLoading(true);
+        const body = { text, voiceName: voice, apiKeys: getApiKeysFromStorage() };
+        if (!Number.isNaN(temperature)) body.temperature = temperature;
+        if (!Number.isNaN(topP)) body.topP = topP;
+        if (!Number.isNaN(topK)) body.topK = topK;
+        if (!Number.isNaN(seed)) body.seed = seed;
+        const blob = await fetchAudioBlob('/api/tts/single', body);
+        const url = URL.createObjectURL(blob);
+        const audio = document.getElementById('player');
+        audio.src = url;
+        audio.play();
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function onSendMulti() {
+      const prompt = document.getElementById('prompt').value.trim();
+      const s1 = document.getElementById('s1name').value.trim();
+      const v1 = document.getElementById('s1voice').value.trim();
+      const s2 = document.getElementById('s2name').value.trim();
+      const v2 = document.getElementById('s2voice').value.trim();
+      const temperature = parseFloat(document.getElementById('temperature').value);
+      const topP = parseFloat(document.getElementById('topP').value);
+      const topK = parseInt(document.getElementById('topK').value, 10);
+      const seed = parseInt(document.getElementById('seed').value, 10);
+      if (!prompt) return alert('Enter prompt');
+      if (!s1 || !v1 || !s2 || !v2) return alert('Provide two speakers and voices');
+      try {
+        setLoading(true);
+        const body = {
+          prompt,
+          speakers: [
+            { speaker: s1, voiceName: v1 },
+            { speaker: s2, voiceName: v2 },
+          ],
+          apiKeys: getApiKeysFromStorage(),
+        };
+        if (!Number.isNaN(temperature)) body.temperature = temperature;
+        if (!Number.isNaN(topP)) body.topP = topP;
+        if (!Number.isNaN(topK)) body.topK = topK;
+        if (!Number.isNaN(seed)) body.seed = seed;
+        const blob = await fetchAudioBlob('/api/tts/multi', body);
+        const url = URL.createObjectURL(blob);
+        const audio = document.getElementById('player');
+        audio.src = url;
+        audio.play();
+      } catch (e) {
+        alert('Error: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function setLoading(loading) {
+      document.getElementById('sendSingle').disabled = loading;
+      document.getElementById('sendMulti').disabled = loading;
+      document.getElementById('spinner').classList.toggle('hidden', !loading);
+    }
+
+    function refreshVoiceSelects() {
+      const genderFilter = document.getElementById('genderFilter').value;
+      populateVoiceSelect(document.getElementById('voice'), 'Kore', genderFilter);
+      populateVoiceSelect(document.getElementById('s1voice'), 'Kore', genderFilter);
+      populateVoiceSelect(document.getElementById('s2voice'), 'Puck', genderFilter);
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      refreshVoiceSelects();
+      buildVoiceEditor();
+      await loadDownloadedFiles();
+    });
+
+    function buildVoiceEditor() {
+      const container = document.getElementById('voiceEditor');
+      const voices = getVoices();
+      container.innerHTML = '';
+      voices.forEach((v, i) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `
+          <span style="display:inline-block;width:140px;">${v.name}</span>
+          <label class="inline"><input type="radio" name="g_${i}" value="male" ${v.gender==='male'?'checked':''}> Male</label>
+          <label class="inline"><input type="radio" name="g_${i}" value="female" ${v.gender==='female'?'checked':''}> Female</label>
+          <span style="margin-left:8px;color:#666;">${v.style}</span>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function saveVoiceEditor() {
+      const voices = getVoices().map((v, i) => {
+        const selected = document.querySelector(`input[name="g_${i}"]:checked`);
+        return { ...v, gender: selected ? selected.value : v.gender };
+      });
+      saveVoices(voices);
+      refreshVoiceSelects();
+      alert('Saved voice assignments.');
+    }
+  </script>
+</head>
+<body>
+  <div class="container">
+    <h1>Gemini TTS Demo</h1>
+
+    <div class="section-tabs">
+      <button id="tab-generate" class="active" onclick="showSection('generate')">Generate Audio</button>
+      <button id="tab-bulk" onclick="showSection('bulk')">Bulk Processing</button>
+      <button id="tab-voices" onclick="showSection('voices')">Voices</button>
+      <button id="tab-settings" onclick="showSection('settings')">Settings</button>
+    </div>
+
+  <div id="section-generate">
+  <div class="row">
+    <fieldset>
+      <legend>Mode</legend>
+      <label class="inline"><input type="radio" name="mode" value="single" checked onclick="updateMode('single')"> Single speaker</label>
+      <label class="inline"><input type="radio" name="mode" value="multi" onclick="updateMode('multi')"> Multi speaker</label>
+    </fieldset>
+  </div>
+
+  <div id="singleSection" class="row">
+    <fieldset>
+      <legend>Single Speaker</legend>
+      <div class="row">
+        <div class="inline">
+          <label for="genderFilter">Filter by gender</label>
+          <select id="genderFilter" onchange="refreshVoiceSelects()">
+            <option value="all">All</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+      </div>
+      <label for="text">Text</label>
+      <textarea id="text" rows="4" placeholder="Say cheerfully: Have a wonderful day!"></textarea>
+      <div class="row">
+        <div class="inline">
+          <label for="voice">Voice name</label>
+          <select id="voice"></select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="inline">
+          <label for="stylePreset">Style (preset)</label>
+          <select id="stylePreset">
+            <option value="">(none)</option>
+            <option>cheerful</option>
+            <option>calm</option>
+            <option>excited</option>
+            <option>spooky whisper</option>
+            <option>formal</option>
+            <option>casual</option>
+          </select>
+        </div>
+        <div class="inline">
+          <label for="styleCustom">Style instruction (optional)</label>
+          <input id="styleCustom" type="text" placeholder="e.g. Speak in a soothing, slow tone" />
+        </div>
+      </div>
+      <div class="row">
+        <div class="inline">
+          <label for="temperature">Temperature</label>
+          <input id="temperature" type="text" placeholder="e.g. 0.2 (optional)" />
+        </div>
+        <div class="inline">
+          <label for="topP">topP</label>
+          <input id="topP" type="text" placeholder="e.g. 0.95 (optional)" />
+        </div>
+        <div class="inline">
+          <label for="topK">topK</label>
+          <input id="topK" type="text" placeholder="e.g. 40 (optional)" />
+        </div>
+        <div class="inline">
+          <label for="seed">seed</label>
+          <input id="seed" type="text" placeholder="e.g. 1234 (optional)" />
+        </div>
+      </div>
+      <button id="sendSingle" onclick="onSendSingle()">Send</button>
+    </fieldset>
+  </div>
+
+  <div id="multiSection" class="row" style="display:none;">
+    <fieldset>
+      <legend>Multi Speaker</legend>
+      <label for="prompt">Prompt</label>
+      <textarea id="prompt" rows="4" placeholder="TTS the following conversation between Joe and Jane:\nJoe: How's it going today Jane?\nJane: Not too bad, how about you?"></textarea>
+      <div class="row">
+        <div class="inline">
+          <label for="s1name">Speaker 1</label>
+          <input id="s1name" type="text" value="Joe" />
+        </div>
+        <div class="inline">
+          <label for="s1voice">Voice 1</label>
+          <select id="s1voice"></select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="inline">
+          <label for="s2name">Speaker 2</label>
+          <input id="s2name" type="text" value="Jane" />
+        </div>
+        <div class="inline">
+          <label for="s2voice">Voice 2</label>
+          <select id="s2voice"></select>
+        </div>
+      </div>
+      <button id="sendMulti" onclick="onSendMulti()">Send</button>
+    </fieldset>
+  </div>
+
+  <div id="spinner" class="hidden">Generating...</div>
+
+  <div class="row">
+    <label>Player</label>
+    <audio id="player" controls></audio>
+  </div>
+  </div>
+
+  <div id="section-bulk" style="display:none;">
+    <div class="row">
+      <fieldset>
+        <legend>Bulk Processing Settings</legend>
+        
+        <div class="row">
+          <h4>Field Toggles</h4>
+          <div class="inline">
+            <label><input type="checkbox" id="toggleStyle" checked onchange="updateFieldVisibility()"> Style</label>
+          </div>
+          <div class="inline">
+            <label><input type="checkbox" id="toggleTemperature" checked onchange="updateFieldVisibility()"> Temperature</label>
+          </div>
+          <div class="inline">
+            <label><input type="checkbox" id="toggleTopP" checked onchange="updateFieldVisibility()"> TopP</label>
+          </div>
+          <div class="inline">
+            <label><input type="checkbox" id="toggleTopK" checked onchange="updateFieldVisibility()"> TopK</label>
+          </div>
+          <div class="inline">
+            <label><input type="checkbox" id="toggleSeed" checked onchange="updateFieldVisibility()"> Seed</label>
+          </div>
+        </div>
+        
+        <div class="row">
+          <h4>Default Values (applied to all rows)</h4>
+          <div class="inline">
+            <label for="defaultVoice">Default Voice</label>
+            <select id="defaultVoice">
+              <option value="Kore">Kore</option>
+              <option value="Puck">Puck</option>
+              <option value="Zephyr">Zephyr</option>
+            </select>
+          </div>
+          <div class="inline">
+            <label for="defaultStyle">Default Style</label>
+            <input id="defaultStyle" type="text" placeholder="e.g., cheerful" />
+          </div>
+          <div class="inline">
+            <label for="defaultTemperature">Default Temperature</label>
+            <input id="defaultTemperature" type="number" step="0.01" placeholder="0.2" value="0.2" />
+          </div>
+          <div class="inline">
+            <label for="defaultTopP">Default TopP</label>
+            <input id="defaultTopP" type="number" step="0.01" placeholder="0.95" value="0.95" />
+          </div>
+          <div class="inline">
+            <label for="defaultTopK">Default TopK</label>
+            <input id="defaultTopK" type="number" step="1" placeholder="40" value="40" />
+          </div>
+          <div class="inline">
+            <label for="defaultSeed">Default Seed</label>
+            <input id="defaultSeed" type="number" step="1" placeholder="1234" />
+          </div>
+        </div>
+        
+        <div class="row">
+          <button onclick="applyDefaultsToAll()">Apply Defaults to All Rows</button>
+        </div>
+      </fieldset>
+    </div>
+
+    <div class="row">
+      <fieldset>
+        <legend>Bulk Processing</legend>
+        <p><strong>Supported columns:</strong> <code>text</code>, <code>style</code>, <code>voiceName</code>, <code>temperature</code>, <code>topP</code>, <code>topK</code>, <code>seed</code>, <code>audio</code> (filename base)</p>
+        
+        <div class="row">
+          <label for="bulkFile">Upload Excel File</label>
+          <input id="bulkFile" type="file" accept=".xlsx,.xls" />
+        </div>
+        
+        <div class="row">
+          <button id="btnValidate" onclick="onValidateBulk()">Validate File</button>
+          <button id="btnGenerate" onclick="onUploadBulk()" disabled>Generate ZIP</button>
+        </div>
+        
+        <div class="stats">
+          <button id="btnDownloadAll" onclick="onDownloadAll()" disabled>Download All (skip completed)</button>
+          <span id="bulkStats"></span>
+        </div>
+        
+        <div id="bulkResults"></div>
+      </fieldset>
+    </div>
+  </div>
+  </div>
+
+  <div id="section-voices" style="display:none;">
+    <div class="row">
+      <fieldset>
+        <legend>Voice Classifications</legend>
+        <p>Adjust voice gender assignments if needed:</p>
+        <div id="voiceEditor"></div>
+        <button onclick="saveVoiceEditor()">Save Voice Assignments</button>
+      </fieldset>
+    </div>
+  </div>
+  
+  <div id="section-settings" style="display:none;">
+    <div class="row">
+      <fieldset>
+        <legend>API Keys</legend>
+        <p>Enter one or more Gemini API keys (one per line). The server will try them in order.</p>
+        <textarea id="apiKeysInput" rows="6" placeholder="One API key per line"></textarea>
+        <div class="row">
+          <button onclick="saveSettingsKeys()">Save Keys</button>
+        </div>
+      </fieldset>
+    </div>
+  </div>
+
+  <script>
+    async function onValidateBulk() {
+      const file = document.getElementById('bulkFile').files[0];
+      if (!file) return alert('Choose an Excel file');
+      try {
+        setLoading(true);
+        document.getElementById('btnGenerate').disabled = true;
+        const form = new FormData();
+        form.append('file', file);
+        const res = await fetch('/api/tts/bulk/validate', { method: 'POST', body: form });
+        const t = await res.text();
+        if (!res.ok) throw new Error(t);
+        const data = JSON.parse(t);
+        renderBulkResults(data);
+        document.getElementById('btnGenerate').disabled = !data.valid;
+      } catch (e) {
+        alert('Validate error: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function onUploadBulk() {
+      const file = document.getElementById('bulkFile').files[0];
+      if (!file) return alert('Choose an Excel file');
+      try {
+        setLoading(true);
+        const form = new FormData();
+        form.append('file', file);
+        form.append('apiKeys', JSON.stringify(getApiKeysFromStorage()));
+        const res = await fetch('/api/tts/bulk', { method: 'POST', body: form });
+        if (!res.ok) {
+          const t = await res.text();
+          throw new Error(t);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'tts_bulk.zip';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        alert('Bulk error: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    let BULK_ROWS = [];
+    let DOWNLOADED = new Set(); // indexes in this session
+    let DOWNLOADED_FILES = new Set(); // persisted filenames from server
+    async function loadDownloadedFiles() {
+      try {
+        const res = await fetch('/api/tts/downloaded');
+        if (!res.ok) return;
+        const data = await res.json();
+        const files = Array.isArray(data.files) ? data.files : [];
+        DOWNLOADED_FILES = new Set(files);
+        updateBulkStats();
+        if (BULK_ROWS.length > 0) renderBulkResults({ rows: BULK_ROWS });
+      } catch {}
+    }
+    let DOWNLOAD_ERRORS = new Map(); // row index -> error message
+
+    function renderBulkResults(data) {
+      const container = document.getElementById('bulkResults');
+      BULK_ROWS = (data.rows || []).map(r => ({ ...r }));
+      if (!BULK_ROWS.length) { container.innerHTML = ''; return; }
+      updateBulkStats();
+      document.getElementById('btnDownloadAll').disabled = false;
+
+      const showStyle = document.getElementById('toggleStyle').checked;
+      const showTemperature = document.getElementById('toggleTemperature').checked;
+      const showTopP = document.getElementById('toggleTopP').checked;
+      const showTopK = document.getElementById('toggleTopK').checked;
+      const showSeed = document.getElementById('toggleSeed').checked;
+
+      let html = '<table><thead><tr>'+
+        '<th>#</th><th>audio</th><th>voice</th>'+
+        (showStyle ? '<th>style</th>' : '')+
+        '<th>text</th>'+
+        (showTemperature ? '<th>temperature</th>' : '')+
+        (showTopP ? '<th>topP</th>' : '')+
+        (showTopK ? '<th>topK</th>' : '')+
+        (showSeed ? '<th>seed</th>' : '')+
+        '<th>errors</th><th>actions</th>'+
+        '</tr></thead><tbody>';
+      
+      for (let i = 0; i < BULK_ROWS.length; i++) {
+        const r = BULK_ROWS[i];
+        const fileBase = (r.audioBase||`row_${r.index}`).toString().replace(/[^a-z0-9_\-]/gi,'_');
+        const fileName = `${fileBase}.wav`;
+        const isPersisted = DOWNLOADED_FILES.has(fileName);
+        html += `<tr data-row="${i}">`+
+          `<td>${r.index}</td>`+
+          `<td><input value="${escapeAttr(r.audioBase)}" oninput="editRow(${i},'audioBase',this.value)"></td>`+
+          `<td><input value="${escapeAttr(r.voiceName||'')}" oninput="editRow(${i},'voiceName',this.value)"></td>`+
+          (showStyle ? `<td><input value="${escapeAttr(r.style||'')}" oninput="editRow(${i},'style',this.value)"></td>` : '')+
+          `<td><textarea rows="2" oninput="editRow(${i},'text',this.value)">${escapeHtml(r.text||'')}</textarea></td>`+
+          (showTemperature ? `<td><input type="number" step="0.01" value="${r.temperature ?? ''}" oninput="editRowNum(${i},'temperature',this.value)"></td>` : '')+
+          (showTopP ? `<td><input type="number" step="0.01" value="${r.topP ?? ''}" oninput="editRowNum(${i},'topP',this.value)"></td>` : '')+
+          (showTopK ? `<td><input type="number" step="1" value="${r.topK ?? ''}" oninput="editRowNum(${i},'topK',this.value)"></td>` : '')+
+          (showSeed ? `<td><input type="number" step="1" value="${r.seed ?? ''}" oninput="editRowNum(${i},'seed',this.value)"></td>` : '')+
+          `<td>${(r.errors || []).map(escapeHtml).join(', ')}</td>`+
+          `<td>`+
+            `<button onclick="downloadRow(${i})" ${(isPersisted || (DOWNLOADED.has(r.index) && !DOWNLOAD_ERRORS.has(r.index)))?'disabled':''}>Download</button>`+
+            `<span style=\"margin-left:6px;\" class=\"${(isPersisted||DOWNLOADED.has(r.index))?(DOWNLOAD_ERRORS.has(r.index)?'error':'success'):'loading'}\">${(isPersisted||DOWNLOADED.has(r.index))?(DOWNLOAD_ERRORS.has(r.index)?'Error':'Done'):''}</span>`+
+          `</td>`+
+        `</tr>`;
+      }
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    }
+
+    function escapeAttr(s) {
+      return String(s).replace(/"/g, '&quot;');
+    }
+
+    function editRow(i, field, value) {
+      BULK_ROWS[i][field] = value;
+    }
+    function editRowNum(i, field, value) {
+      BULK_ROWS[i][field] = value === '' ? undefined : Number(value);
+    }
+
+    function getEffectiveValue(rowValue, defaultValue, fieldName) {
+      if (rowValue !== undefined && rowValue !== '') return rowValue;
+      const defaultEl = document.getElementById(`default${fieldName.charAt(0).toUpperCase() + fieldName.slice(1)}`);
+      return defaultEl && defaultEl.value ? defaultEl.value : defaultValue;
+    }
+
+    async function downloadRow(i) {
+      const r = BULK_ROWS[i];
+      try {
+        setLoading(true);
+        DOWNLOAD_ERRORS.delete(r.index);
+        
+        const effectiveStyle = getEffectiveValue(r.style, '', 'style');
+        const effectiveVoice = getEffectiveValue(r.voiceName, 'Kore', 'voice');
+        const effectiveTemperature = getEffectiveValue(r.temperature, undefined, 'temperature');
+        const effectiveTopP = getEffectiveValue(r.topP, undefined, 'topP');
+        const effectiveTopK = getEffectiveValue(r.topK, undefined, 'topK');
+        const effectiveSeed = getEffectiveValue(r.seed, undefined, 'seed');
+        
+        const baseSafe = (r.audioBase||`row_${r.index}`).toString().replace(/[^a-z0-9_\-]/gi,'_');
+        const body = {
+          text: effectiveStyle ? `Say in a ${effectiveStyle} style: ${r.text}` : r.text,
+          voiceName: effectiveVoice,
+          filename: baseSafe
+        };
+        
+        if (effectiveTemperature !== undefined && effectiveTemperature !== '') {
+          body.temperature = Number(effectiveTemperature);
+        }
+        if (effectiveTopP !== undefined && effectiveTopP !== '') {
+          body.topP = Number(effectiveTopP);
+        }
+        if (effectiveTopK !== undefined && effectiveTopK !== '') {
+          body.topK = Number(effectiveTopK);
+        }
+        if (effectiveSeed !== undefined && effectiveSeed !== '') {
+          body.seed = Number(effectiveSeed);
+        }
+        
+        const resp = await fetch('/api/tts/single', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(r.audioBase||`row_${r.index}`).toString().replace(/[^a-z0-9_\-]/gi,'_')}.wav`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        DOWNLOADED.add(r.index);
+        DOWNLOADED_FILES.add(`${baseSafe}.wav`);
+        DOWNLOAD_ERRORS.delete(r.index);
+        renderBulkResults({ rows: BULK_ROWS });
+        updateBulkStats();
+      } catch (e) {
+        const errorMsg = e.message;
+        DOWNLOAD_ERRORS.set(r.index, errorMsg);
+        renderBulkResults({ rows: BULK_ROWS });
+        alert('Row download error: ' + errorMsg);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function onDownloadAll() {
+      for (let i = 0; i < BULK_ROWS.length; i++) {
+        const r = BULK_ROWS[i];
+        const fileBase = (r.audioBase||`row_${r.index}`).toString().replace(/[^a-z0-9_\-]/gi,'_');
+        const fileName = `${fileBase}.wav`;
+        if (DOWNLOADED_FILES.has(fileName)) continue;
+        if (DOWNLOADED.has(r.index)) continue;
+        await downloadRow(i);
+      }
+    }
+
+    function updateBulkStats() {
+      const el = document.getElementById('bulkStats');
+      const total = BULK_ROWS.length;
+      let done = 0;
+      for (let i = 0; i < BULK_ROWS.length; i++) {
+        const r = BULK_ROWS[i];
+        const fileBase = (r.audioBase||`row_${r.index}`).toString().replace(/[^a-z0-9_\-]/gi,'_');
+        const fileName = `${fileBase}.wav`;
+        const isPersisted = DOWNLOADED_FILES.has(fileName);
+        const isSessionDone = DOWNLOADED.has(r.index) && !DOWNLOAD_ERRORS.has(r.index);
+        if (isPersisted || isSessionDone) done++;
+      }
+      const errors = DOWNLOAD_ERRORS.size;
+      el.textContent = `Completed: ${done}/${total}${errors > 0 ? `, Errors: ${errors}` : ''}`;
+    }
+
+    function showSection(section) {
+      document.getElementById('section-generate').style.display = (section === 'generate') ? '' : 'none';
+      document.getElementById('section-bulk').style.display = (section === 'bulk') ? '' : 'none';
+      document.getElementById('section-voices').style.display = (section === 'voices') ? '' : 'none';
+      document.getElementById('section-settings').style.display = (section === 'settings') ? '' : 'none';
+      
+      // Update tab styling
+      document.getElementById('tab-generate').classList.toggle('active', section === 'generate');
+      document.getElementById('tab-bulk').classList.toggle('active', section === 'bulk');
+      document.getElementById('tab-voices').classList.toggle('active', section === 'voices');
+      document.getElementById('tab-settings').classList.toggle('active', section === 'settings');
+    }
+
+    function updateFieldVisibility() {
+      if (BULK_ROWS.length > 0) {
+        renderBulkResults({ rows: BULK_ROWS });
+      }
+    }
+
+    function applyDefaultsToAll() {
+      if (BULK_ROWS.length === 0) return;
+      
+      const defaultVoice = document.getElementById('defaultVoice').value;
+      const defaultStyle = document.getElementById('defaultStyle').value;
+      const defaultTemperature = document.getElementById('defaultTemperature').value;
+      const defaultTopP = document.getElementById('defaultTopP').value;
+      const defaultTopK = document.getElementById('defaultTopK').value;
+      const defaultSeed = document.getElementById('defaultSeed').value;
+      
+      BULK_ROWS.forEach(row => {
+        if (defaultVoice && (row.voiceName === undefined || row.voiceName === '')) row.voiceName = defaultVoice;
+        if (defaultStyle && (row.style === undefined || row.style === '')) row.style = defaultStyle;
+        if (defaultTemperature && (row.temperature === undefined || row.temperature === '')) row.temperature = Number(defaultTemperature);
+        if (defaultTopP && (row.topP === undefined || row.topP === '')) row.topP = Number(defaultTopP);
+        if (defaultTopK && (row.topK === undefined || row.topK === '')) row.topK = Number(defaultTopK);
+        if (defaultSeed && (row.seed === undefined || row.seed === '')) row.seed = Number(defaultSeed);
+      });
+      
+      renderBulkResults({ rows: BULK_ROWS });
+      alert('Defaults applied to all rows!');
+    }
+  </script>
+
+  <script>
+    function loadSettingsKeys() {
+      const keys = getApiKeysFromStorage();
+      const textarea = document.getElementById('apiKeysInput');
+      if (textarea) textarea.value = keys.join('\n');
+    }
+    function saveSettingsKeys() {
+      const textarea = document.getElementById('apiKeysInput');
+      const lines = (textarea.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      saveApiKeysToStorage(lines);
+      alert('Saved API keys.');
+    }
+    // Load settings when tab is shown
+    const _origShowSection = showSection;
+    showSection = function(section) {
+      _origShowSection(section);
+      if (section === 'settings') loadSettingsKeys();
+    }
+    function updateMode(mode) {
+      const single = document.getElementById('singleSection');
+      const multi = document.getElementById('multiSection');
+      if (mode === 'single') {
+        single.style.display = '';
+        multi.style.display = 'none';
+      } else {
+        single.style.display = 'none';
+        multi.style.display = '';
+      }
+    }
+  </script>
+</body>
+</html>
+
+
